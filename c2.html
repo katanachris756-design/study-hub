@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Christech Online Library</title>
+<script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+<style>
+body{font-family:Arial;margin:0;text-align:center;}
+.login-bg{background:url("https://images.unsplash.com/photo-1523240795612-9a054b0db644") no-repeat center/cover;height:100vh;}
+.user-bg{background:url("https://images.unsplash.com/photo-1507842217343-583bb7270b66") no-repeat center/cover;min-height:100vh;padding-bottom:40px;}
+.container{background:white;width:350px;padding:25px;margin:auto;margin-top:100px;border-radius:10px;box-shadow:0 4px 10px rgba(0,0,0,0.2);}
+input{width:92%;padding:8px;margin:6px;}
+button{width:95%;padding:10px;margin:6px;background:#007bff;color:white;border:none;cursor:pointer;}
+a{color:blue;cursor:pointer;}
+.list-box{background:white;width:75%;margin:auto;padding:20px;border-radius:10px;}
+.footer{margin-top:20px;font-weight:bold;}
+</style>
+</head>
+<body class="login-bg" id="body">
+
+<!-- LOGIN PAGE -->
+<div id="loginPage" class="container">
+<h2>Christech Online Library</h2>
+<input id="loginUser" placeholder="Username or Email">
+<input id="loginPass" type="password" placeholder="Password">
+<button onclick="login()">Login</button>
+<p>New user? <a onclick="showRegister()">Create Account</a></p>
+</div>
+
+<!-- REGISTER PAGE -->
+<div id="registerPage" class="container" style="display:none;">
+<h3>Create Account</h3>
+<input id="regUser" placeholder="Username">
+<input id="regEmail" placeholder="Email">
+<input id="regPass" type="password" placeholder="Password">
+<button onclick="register()">Create Account</button>
+</div>
+
+<!-- OTP PAGE -->
+<div id="otpPage" class="container" style="display:none;">
+<h3>Email Verification</h3>
+<p>Enter the 4-digit OTP sent to your email</p>
+<input id="otpInput" placeholder="OTP">
+<button onclick="verifyOTP()">Verify</button>
+</div>
+
+<!-- USER PAGE -->
+<div id="userPage" style="display:none;">
+<h2 id="welcome"></h2>
+<p id="time"></p>
+
+<input type="text" id="searchBar" placeholder="Search materials..." onkeyup="searchMaterials()">
+
+<div class="list-box">
+<h3>Available Materials</h3>
+<ol id="userMaterialList"></ol>
+</div>
+
+<div class="list-box">
+<h3>Student Services</h3>
+<button onclick="openLink('https://portal.helb.co.ke/')">HELB Portal</button>
+<button onclick="openLink('https://student.mksu.ac.ke/')">Machakos University Portal</button>
+<button onclick="openLink('https://chat.openai.com/')">Open ChatGPT</button>
+</div>
+
+<p class="footer">Powered by Christech | Assistance: 0705379594</p>
+</div>
+
+<!-- ADMIN PAGE -->
+<div id="adminPage" style="display:none; padding:20px;">
+<h2>Admin Dashboard</h2>
+<p>Total Users: <span id="userCount">0</span></p>
+<p>Total Materials: <span id="materialCount">0</span></p>
+
+<h3>Upload Materials (Multiple PDFs)</h3>
+<input type="file" id="fileUpload" multiple accept=".pdf">
+<br><br>
+<button onclick="uploadFiles()">Upload Files</button>
+
+<h3>Uploaded Materials</h3>
+<ol id="adminMaterialList"></ol>
+</div>
+
+<script>
+// Initialize EmailJS
+emailjs.init("YOUR_PUBLIC_KEY"); // replace with your EmailJS public key
+
+// Storage
+let users = JSON.parse(localStorage.getItem("users")) || [];
+let materials = JSON.parse(localStorage.getItem("materials")) || [];
+let generatedOTP = "";
+let pendingUser = null;
+
+// Show register page
+function showRegister(){
+    loginPage.style.display="none";
+    registerPage.style.display="block";
+}
+
+// Register new user
+function register(){
+    let username = regUser.value.trim();
+    let email = regEmail.value.trim();
+    let password = regPass.value.trim();
+    if(!username || !email || !password){
+        alert("Fill all fields"); return;
+    }
+
+    // Check if email exists
+    if(users.find(u=>u.email===email)){
+        alert("Email already registered"); return;
+    }
+
+    // Generate 4-digit OTP
+    generatedOTP = Math.floor(1000 + Math.random()*9000).toString();
+    pendingUser = {username,email,password};
+
+    registerPage.style.display="none";
+    otpPage.style.display="block";
+
+    // Send OTP after 10 seconds
+    setTimeout(sendOTP,10000);
+}
+
+// Send OTP via EmailJS
+function sendOTP(){
+    let params = {to_email: pendingUser.email, otp_code: generatedOTP};
+    emailjs.send("YOUR_SERVICE_ID","YOUR_TEMPLATE_ID",params)
+    .then(()=>{ alert("OTP sent to "+pendingUser.email); })
+    .catch(err=>alert("Error sending OTP: "+err));
+}
+
+// Verify OTP
+function verifyOTP(){
+    if(otpInput.value.trim()===generatedOTP){
+        users.push(pendingUser);
+        localStorage.setItem("users",JSON.stringify(users));
+        localStorage.setItem("currentUser",pendingUser.username);
+        openUserPage();
+    }else{
+        alert("Invalid OTP");
+    }
+}
+
+// Login
+function login(){
+    let userInput = loginUser.value.trim();
+    let pass = loginPass.value.trim();
+
+    if(userInput==="admin" && pass==="admin123"){
+        openAdminPage();
+        return;
+    }
+
+    let user = users.find(u=>(u.username===userInput || u.email===userInput) && u.password===pass);
+    if(user){
+        localStorage.setItem("currentUser",user.username);
+        openUserPage();
+    }else{
+        alert("Invalid login");
+    }
+}
+
+// Open User Page
+function openUserPage(){
+    loginPage.style.display="none";
+    registerPage.style.display="none";
+    otpPage.style.display="none";
+    adminPage.style.display="none";
+    userPage.style.display="block";
+    body.className="user-bg";
+
+    welcome.innerText = "Welcome " + localStorage.getItem("currentUser");
+
+    setInterval(()=>{time.innerText = new Date().toLocaleString();},1000);
+
+    updateMaterialDisplays();
+}
+
+// Open Admin Page
+function openAdminPage(){
+    loginPage.style.display="none";
+    registerPage.style.display="none";
+    otpPage.style.display="none";
+    userPage.style.display="none";
+    adminPage.style.display="block";
+    updateMaterialDisplays();
+}
+
+// Upload multiple PDFs
+function uploadFiles(){
+    const files = fileUpload.files;
+    if(files.length===0){alert("Select files"); return;}
+
+    for(let i=0;i<files.length;i++){
+        const file = files[i];
+        const reader = new FileReader();
+        reader.onload = function(e){
+            materials.push({title:file.name,data:e.target.result});
+            localStorage.setItem("materials",JSON.stringify(materials));
+            updateMaterialDisplays();
+        }
+        reader.readAsDataURL(file);
+    }
+    alert(files.length + " file(s) uploaded successfully");
+}
+
+// Update displays
+function updateMaterialDisplays(){
+    // Admin
+    let adminList = document.getElementById("adminMaterialList");
+    if(adminList){
+        adminList.innerHTML = "";
+        materials.forEach((m,i)=>{ adminList.innerHTML += "<li>"+m.title+"</li>"; });
+    }
+
+    // Users
+    let userList = document.getElementById("userMaterialList");
+    if(userList){
+        userList.innerHTML = "";
+        materials.forEach((m,i)=>{
+            let li = document.createElement("li");
+            let link = document.createElement("a");
+            link.href = m.data; link.download = m.title; link.textContent = m.title;
+            li.appendChild(link); userList.appendChild(li);
+        });
+    }
+
+    // Counts
+    if(document.getElementById("userCount")) document.getElementById("userCount").innerText = users.length;
+    if(document.getElementById("materialCount")) document.getElementById("materialCount").innerText = materials.length;
+}
+
+// Search
+function searchMaterials(){
+    let input = searchBar.value.toLowerCase();
+    let userList = document.getElementById("userMaterialList");
+    userList.innerHTML = "";
+    materials.forEach(m=>{
+        if(m.title.toLowerCase().includes(input)){
+            let li = document.createElement("li");
+            let link = document.createElement("a");
+            link.href = m.data; link.download = m.title; link.textContent = m.title;
+            li.appendChild(link); userList.appendChild(li);
+        }
+    });
+}
+
+// Open external links
+function openLink(url){ window.open(url,"_blank"); }
+
+</script>
+</body>
+</html>
